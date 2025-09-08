@@ -1,120 +1,275 @@
-# Gemini Fullstack LangGraph Quickstart
+# 🚀 Gemini Fullstack Ad Generation Platform
 
-This project demonstrates a fullstack application using a React frontend and a LangGraph-powered backend agent. The agent is designed to perform comprehensive research on a user's query by dynamically generating search terms, querying the web using Google Search, reflecting on the results to identify knowledge gaps, and iteratively refining its search until it can provide a well-supported answer with citations. This application serves as an example of building research-augmented conversational AI using LangGraph and Google's Gemini models.
+An advanced AI-powered platform for generating high-quality Instagram advertisements with comprehensive market analysis, competitive intelligence, and automated image processing. Built with React frontend and LangGraph-powered backend using Google's Gemini models.
 
-<img src="./app.png" title="Gemini Fullstack LangGraph" alt="Gemini Fullstack LangGraph" width="90%">
+<img src="./app.png" title="Gemini Fullstack Ad Generation Platform" alt="Gemini Fullstack Ad Generation Platform" width="90%">
 
-## Features
+## ✨ **Key Features**
 
-- 💬 Fullstack application with a React frontend and LangGraph backend.
-- 🧠 Powered by a LangGraph agent for advanced research and conversational AI.
-- 🔍 Dynamic search query generation using Google Gemini models.
-- 🌐 Integrated web research via Google Search API.
-- 🤔 Reflective reasoning to identify knowledge gaps and refine searches.
-- 📄 Generates answers with citations from gathered sources.
-- 🔄 Hot-reloading for both frontend and backend during development.
+### 🎨 **Advanced Ad Generation**
+- 🤖 **AI-Powered Concept Creation**: Generate compelling ad concepts using Gemini AI
+- 📸 **Multi-Image Processing**: Support for product images and website URL extraction
+- 🎯 **Target Audience Analysis**: Automated audience segmentation and demographic insights
+- 📱 **Instagram Optimization**: Platform-specific ad formats and optimization
+- 🔄 **Batch Processing**: Generate multiple ads simultaneously with progress tracking
 
-## Project Structure
+### 📊 **Market Intelligence**
+- 🏢 **Competitive Analysis**: Comprehensive competitor research and positioning
+- 📈 **Trend Analysis**: Current market trends and emerging opportunities
+- 🎯 **Brand Analysis**: Website and logo analysis for brand personality insights
+- 🌍 **Market Segmentation**: Automated market segmentation and opportunity identification
+- 📊 **SWOT Analysis**: Strategic analysis for competitive positioning
 
-The project is divided into two main directories:
+### 🔧 **Technical Excellence**
+- ⚡ **High-Performance**: Optimized image processing and parallel ad generation
+- 🛡️ **Quality Validation**: Automated quality checks and brand compliance
+- 📡 **Real-time Streaming**: Live progress updates and status monitoring
+- 🐳 **Docker Ready**: Complete containerization for easy deployment
+- 📱 **Responsive Design**: Modern React UI with mobile-first approach
 
--   `frontend/`: Contains the React application built with Vite.
--   `backend/`: Contains the LangGraph/FastAPI application, including the research agent logic.
+### 📋 **API Endpoints**
+- `POST /generate-ads` - Generate ads with comprehensive market analysis
+- `POST /generate-ads-fast` - Quick ad generation for simple use cases
+- `GET /ad-generation/{job_id}/status` - Monitor generation progress
+- `GET /ad-generation/{job_id}/stream` - Real-time progress streaming
+- `POST /ads/{ad_id}/export` - Export ads in multiple formats
+- `POST /ads/export` - Batch export functionality
 
-## Getting Started: Development and Local Testing
+## 🏗️ **Architecture**
 
-Follow these steps to get the application running locally for development and testing.
-
-**1. Prerequisites:**
-
--   Node.js and npm (or yarn/pnpm)
--   Python 3.11+
--   **`GEMINI_API_KEY`**: The backend agent requires a Google Gemini API key.
-    1.  Navigate to the `backend/` directory.
-    2.  Create a file named `.env` by copying the `backend/.env.example` file.
-    3.  Open the `.env` file and add your Gemini API key: `GEMINI_API_KEY="YOUR_ACTUAL_API_KEY"`
-
-**2. Install Dependencies:**
-
-**Backend:**
-
-```bash
-cd backend
-pip install .
+```
+┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
+│   React UI      │────│   FastAPI        │────│   Gemini AI     │
+│   Frontend      │    │   Backend        │    │   Models        │
+│                 │    │                  │    │                 │
+│ • Ad Gallery    │    │ • Ad Generation  │    │ • Image Analysis│
+│ • Market Panel  │    │ • Market Analysis│    │ • Text Analysis │
+│ • Progress UI   │    │ • Quality Check  │    │ • Concept Gen   │
+└─────────────────┘    └──────────────────┘    └─────────────────┘
+         │                       │                       │
+         └───────────────────────┼───────────────────────┘
+                                 │
+                    ┌─────────────────────┐
+                    │   LangGraph Agent   │
+                    │                     │
+                    │ • Workflow Orchestration
+                    │ • Parallel Processing
+                    │ • Error Handling
+                    │ • State Management
+                    └─────────────────────┘
 ```
 
-**Frontend:**
+## 🚀 **Getting Started**
 
+### Prerequisites
+- Node.js 18+ and npm
+- Python 3.11+
+- Google Gemini API Key
+- Docker (optional, for containerized deployment)
+
+### Quick Setup
+
+**1. Clone and Install:**
 ```bash
-cd frontend
+# Clone the repository
+git clone https://github.com/odinson-dev/gemini-fullstack-langgraph-quickstart.git
+cd gemini-fullstack-langgraph-quickstart
+
+# Install backend dependencies
+cd backend
+pip install -e .
+
+# Install frontend dependencies
+cd ../frontend
 npm install
 ```
 
-**3. Run Development Servers:**
-
-**Backend & Frontend:**
-
+**2. Configure Environment:**
 ```bash
+# Backend configuration
+cd ../backend
+cp .env.example .env
+# Edit .env and add: GOOGLE_API_KEY="your_gemini_api_key"
+```
+
+**3. Start Development:**
+```bash
+# From project root
 make dev
 ```
-This will run the backend and frontend development servers.    Open your browser and navigate to the frontend development server URL (e.g., `http://localhost:5173/app`).
 
-_Alternatively, you can run the backend and frontend development servers separately. For the backend, open a terminal in the `backend/` directory and run `langgraph dev`. The backend API will be available at `http://127.0.0.1:2024`. It will also open a browser window to the LangGraph UI. For the frontend, open a terminal in the `frontend/` directory and run `npm run dev`. The frontend will be available at `http://localhost:5173`._
+**4. Access Application:**
+- Frontend: `http://localhost:5173`
+- Backend API: `http://localhost:2024`
+- LangGraph UI: `http://localhost:2024` (auto-opens)
 
-## How the Backend Agent Works (High-Level)
+## 📖 **Usage Examples**
 
-The core of the backend is a LangGraph agent defined in `backend/src/agent/graph.py`. It follows these steps:
-
-<img src="./agent.png" title="Agent Flow" alt="Agent Flow" width="50%">
-
-1.  **Generate Initial Queries:** Based on your input, it generates a set of initial search queries using a Gemini model.
-2.  **Web Research:** For each query, it uses the Gemini model with the Google Search API to find relevant web pages.
-3.  **Reflection & Knowledge Gap Analysis:** The agent analyzes the search results to determine if the information is sufficient or if there are knowledge gaps. It uses a Gemini model for this reflection process.
-4.  **Iterative Refinement:** If gaps are found or the information is insufficient, it generates follow-up queries and repeats the web research and reflection steps (up to a configured maximum number of loops).
-5.  **Finalize Answer:** Once the research is deemed sufficient, the agent synthesizes the gathered information into a coherent answer, including citations from the web sources, using a Gemini model.
-
-## CLI Example
-
-For quick one-off questions you can execute the agent from the command line. The
-script `backend/examples/cli_research.py` runs the LangGraph agent and prints the
-final answer:
-
+### Generate Ads with Market Analysis
 ```bash
-cd backend
-python examples/cli_research.py "What are the latest trends in renewable energy?"
+curl -X POST "http://localhost:2024/generate-ads" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "website_url": "https://example.com",
+    "ad_count": 3,
+    "target_audience": "young professionals",
+    "market_focus": "premium"
+  }'
 ```
 
+### Quick Ad Generation
+```bash
+curl -X POST "http://localhost:2024/generate-ads-fast" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "website_url": "https://example.com",
+    "brand_guidelines": "Modern, clean design",
+    "target_audience": "tech-savvy consumers"
+  }'
+```
 
-## Deployment
+### Monitor Generation Progress
+```bash
+curl "http://localhost:2024/ad-generation/job_123/status"
+```
 
-In production, the backend server serves the optimized static frontend build. LangGraph requires a Redis instance and a Postgres database. Redis is used as a pub-sub broker to enable streaming real time output from background runs. Postgres is used to store assistants, threads, runs, persist thread state and long term memory, and to manage the state of the background task queue with 'exactly once' semantics. For more details on how to deploy the backend server, take a look at the [LangGraph Documentation](https://langchain-ai.github.io/langgraph/concepts/deployment_options/). Below is an example of how to build a Docker image that includes the optimized frontend build and the backend server and run it via `docker-compose`.
+## 🎯 **Core Components**
 
-_Note: For the docker-compose.yml example you need a LangSmith API key, you can get one from [LangSmith](https://smith.langchain.com/settings)._
+### Backend Services
+- **AdGenerationService**: Main orchestration for ad creation
+- **MarketAnalysisService**: Brand and product analysis
+- **CompetitiveIntelligenceService**: Competitor research
+- **ImageProcessingService**: Image optimization and processing
+- **QualityValidationService**: Ad quality assessment
 
-_Note: If you are not running the docker-compose.yml example or exposing the backend server to the public internet, you should update the `apiUrl` in the `frontend/src/App.tsx` file to your host. Currently the `apiUrl` is set to `http://localhost:8123` for docker-compose or `http://localhost:2024` for development._
+### Frontend Components
+- **AdGallery**: Display generated ads with metadata
+- **MarketInsightsPanel**: Real-time market analysis display
+- **InputForm**: User-friendly ad generation interface
+- **ActivityTimeline**: Progress tracking and status updates
 
-**1. Build the Docker Image:**
+### AI Workflows
+- **Concept Generation**: AI-powered ad concept creation
+- **Market Research**: Automated industry and trend analysis
+- **Competitor Analysis**: SWOT and positioning insights
+- **Quality Assessment**: Brand compliance and performance prediction
 
-   Run the following command from the **project root directory**:
+## 🐳 **Deployment**
+
+### Docker Deployment
+```bash
+# Build and run
+docker build -t gemini-ad-platform .
+docker run -p 8123:8123 \
+  -e GOOGLE_API_KEY="your_key" \
+  -e LANGSMITH_API_KEY="your_key" \
+  gemini-ad-platform
+```
+
+### Production Setup
    ```bash
-   docker build -t gemini-fullstack-langgraph -f Dockerfile .
-   ```
-**2. Run the Production Server:**
+# Using docker-compose
+GOOGLE_API_KEY="your_key" \
+LANGSMITH_API_KEY="your_key" \
+docker-compose up -d
+```
 
+## 📚 **API Documentation**
+
+### Core Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/generate-ads` | POST | Full ad generation with market analysis |
+| `/generate-ads-fast` | POST | Quick ad generation |
+| `/ad-generation/{job_id}/status` | GET | Check generation status |
+| `/ad-generation/{job_id}/stream` | GET | Real-time progress streaming |
+| `/ads/{ad_id}/export` | POST | Export individual ads |
+| `/ads/export` | POST | Batch export ads |
+
+### Request/Response Examples
+
+**Ad Generation Request:**
+```json
+{
+  "product_images": ["base64_image_data"],
+  "website_url": "https://brand.com",
+  "ad_count": 3,
+  "target_audience": "millennials",
+  "market_focus": "premium",
+  "aspect_ratio": "1:1"
+}
+```
+
+**Response:**
+```json
+{
+  "job_id": "ad_gen_20241208_143022",
+  "status": "completed",
+  "generated_ads": [...],
+  "market_insights": {...},
+  "concepts": [...]
+}
+```
+
+## 🔧 **Configuration**
+
+### Environment Variables
    ```bash
-   GEMINI_API_KEY=<your_gemini_api_key> LANGSMITH_API_KEY=<your_langsmith_api_key> docker-compose up
-   ```
+# Required
+GOOGLE_API_KEY="your_gemini_api_key"
 
-Open your browser and navigate to `http://localhost:8123/app/` to see the application. The API will be available at `http://localhost:8123`.
+# Optional
+LANGSMITH_API_KEY="your_langsmith_key"
+REDIS_URL="redis://localhost:6379"
+DATABASE_URL="postgresql://user:pass@localhost/db"
+```
 
-## Technologies Used
+### Customization Options
+- **Ad Count**: 1-10 ads per generation
+- **Aspect Ratios**: 1:1, 4:3, 3:4, 16:9, 9:16
+- **Quality Thresholds**: Configurable quality scoring
+- **Export Formats**: PNG, JPG, Instagram-specific formats
 
-- [React](https://reactjs.org/) (with [Vite](https://vitejs.dev/)) - For the frontend user interface.
-- [Tailwind CSS](https://tailwindcss.com/) - For styling.
-- [Shadcn UI](https://ui.shadcn.com/) - For components.
-- [LangGraph](https://github.com/langchain-ai/langgraph) - For building the backend research agent.
-- [Google Gemini](https://ai.google.dev/models/gemini) - LLM for query generation, reflection, and answer synthesis.
+## 🎨 **Features in Detail**
 
-## License
+### AI-Powered Ad Generation
+- **Concept Creation**: Generates 3 unique ad concepts per request
+- **Visual Approach**: Platform-optimized designs
+- **CTA Optimization**: Compelling call-to-action suggestions
+- **Brand Alignment**: Maintains brand consistency
 
-This project is licensed under the Apache License 2.0. See the [LICENSE](LICENSE) file for details. 
+### Market Intelligence
+- **Trend Analysis**: Current and emerging market trends
+- **Competitor Mapping**: Detailed competitor analysis
+- **SWOT Analysis**: Strategic positioning insights
+- **Audience Segmentation**: Targeted market segments
+
+### Image Processing
+- **Auto-optimization**: Instagram-ready image processing
+- **Logo Integration**: Smart logo placement and scaling
+- **Quality Enhancement**: Automated quality improvements
+- **Format Conversion**: Multiple export formats
+
+## 🤝 **Contributing**
+
+1. Fork the repository
+2. Create a feature branch
+3. Commit your changes
+4. Push to the branch
+5. Create a Pull Request
+
+## 📄 **License**
+
+Licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.
+
+## 🙏 **Acknowledgements**
+
+- Built with [LangGraph](https://github.com/langchain-ai/langgraph)
+- Powered by [Google Gemini](https://ai.google.dev/models/gemini)
+- Frontend built with [React](https://reactjs.org/) and [Vite](https://vitejs.dev/)
+- UI components from [Shadcn UI](https://ui.shadcn.com/)
+
+---
+
+**🚀 Ready to create stunning Instagram ads with AI-powered market intelligence?** 
