@@ -52,8 +52,8 @@ prompt_api_key() {
     echo "$REPLY"
 }
 
-LANGSMITH_API_KEY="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"
-GOOGLE_API_KEY="AIzaSyD0Ua15ndBwzcmABEIzHcl34lZHQIwsEzU"
+LANGSMITH_API_KEY=""
+GOOGLE_API_KEY=""
 
 # Check if Docker is installed and running
 print_info "Checking Docker installation..."
