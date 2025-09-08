@@ -1,15 +1,15 @@
-volumes:
-  langgraph-data:
-    driver: local
 services:
   langgraph-redis:
     image: docker.io/redis:6
     container_name: langgraph-redis
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory 256mb --maxmemory-policy allkeys-lru
     healthcheck:
       test: redis-cli ping
       interval: 5s
       timeout: 1s
       retries: 5
+    volumes:
+      - redis-data:/data
   langgraph-postgres:
     image: docker.io/postgres:16
     container_name: langgraph-postgres
@@ -28,7 +28,7 @@ services:
       retries: 5
       interval: 5s
   langgraph-api:
-    image: gemini-fullstack-langgraph
+    build: .
     container_name: langgraph-api
     ports:
       - "8123:8000"
@@ -38,7 +38,49 @@ services:
       langgraph-postgres:
         condition: service_healthy
     environment:
-      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
       LANGSMITH_API_KEY: ${LANGSMITH_API_KEY}
       REDIS_URI: redis://langgraph-redis:6379
       POSTGRES_URI: postgres://postgres:postgres@langgraph-postgres:5432/postgres?sslmode=disable
+      # Redis/LangGraph Configuration for better lock management
+      REDIS_MAX_CONNECTIONS: ${REDIS_MAX_CONNECTIONS:-20}
+      REDIS_RETRY_ON_TIMEOUT: ${REDIS_RETRY_ON_TIMEOUT:-true}
+      REDIS_SOCKET_TIMEOUT: ${REDIS_SOCKET_TIMEOUT:-5}
+      REDIS_SOCKET_CONNECT_TIMEOUT: ${REDIS_SOCKET_CONNECT_TIMEOUT:-5}
+      REDIS_HEALTH_CHECK_INTERVAL: ${REDIS_HEALTH_CHECK_INTERVAL:-30}
+      # Instagram Ad Generation Configuration (Enhanced)
+      MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-10485760}  # 10MB max file size
+      MAX_CONCURRENT_JOBS: ${MAX_CONCURRENT_JOBS:-10}  # Max concurrent ad generation jobs
+      EXPORT_TIMEOUT: ${EXPORT_TIMEOUT:-300}        # 5 minutes export timeout
+      WEBSOCKET_ENABLED: ${WEBSOCKET_ENABLED:-true}    # Enable WebSocket support
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Enhanced Market Analysis Configuration
+      ENABLE_MARKET_ANALYSIS: ${ENABLE_MARKET_ANALYSIS:-true}
+      ENABLE_COMPETITOR_ANALYSIS: ${ENABLE_COMPETITOR_ANALYSIS:-true}
+      ENABLE_TREND_ANALYSIS: ${ENABLE_TREND_ANALYSIS:-true}
+      ENABLE_AUDIENCE_INSIGHTS: ${ENABLE_AUDIENCE_INSIGHTS:-true}
+      ENABLE_RISK_ASSESSMENT: ${ENABLE_RISK_ASSESSMENT:-true}
+      ENABLE_PERFORMANCE_PREDICTION: ${ENABLE_PERFORMANCE_PREDICTION:-true}
+      # AI Configuration
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-1.5-pro}
+      MAX_ANALYSIS_TIME: ${MAX_ANALYSIS_TIME:-180}
+      ANALYSIS_BATCH_SIZE: ${ANALYSIS_BATCH_SIZE:-3}
+      # Security Configuration
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+    volumes:
+      # Mount for temporary file storage (exports, uploads)
+      - ./temp:/tmp/instagram-ads
+    restart: unless-stopped
+    healthcheck:
+      test: curl -f http://localhost:8000/docs || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  langgraph-data:
+    driver: local
+  redis-data:
+    driver: local

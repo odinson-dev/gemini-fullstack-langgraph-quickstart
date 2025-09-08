@@ -1,4 +1,5 @@
 import os
+from typing import Any
 
 from agent.tools_and_schemas import SearchQueryList, Reflection
 from dotenv import load_dotenv
@@ -30,14 +31,16 @@ from agent.utils import (
     insert_citation_markers,
     resolve_urls,
 )
+from agent.services import AdGenerationService, MarketAnalysisService, CompetitiveIntelligenceService
+from agent.models.ad_models import AdGenerationRequest
 
 load_dotenv()
 
-if os.getenv("GEMINI_API_KEY") is None:
-    raise ValueError("GEMINI_API_KEY is not set")
+if os.getenv("GOOGLE_API_KEY") is None:
+    raise ValueError("GOOGLE_API_KEY is not set")
 
 # Used for Google Search API
-genai_client = Client(api_key=os.getenv("GEMINI_API_KEY"))
+genai_client = Client(api_key=os.getenv("GOOGLE_API_KEY"))
 
 
 # Nodes
@@ -65,7 +68,7 @@ def generate_query(state: OverallState, config: RunnableConfig) -> QueryGenerati
         model=configurable.query_generator_model,
         temperature=1.0,
         max_retries=2,
-        api_key=os.getenv("GEMINI_API_KEY"),
+        api_key=os.getenv("GOOGLE_API_KEY"),
     )
     structured_llm = llm.with_structured_output(SearchQueryList)
 
@@ -167,7 +170,7 @@ def reflection(state: OverallState, config: RunnableConfig) -> ReflectionState:
         model=reasoning_model,
         temperature=1.0,
         max_retries=2,
-        api_key=os.getenv("GEMINI_API_KEY"),
+        api_key=os.getenv("GOOGLE_API_KEY"),
     )
     result = llm.with_structured_output(Reflection).invoke(formatted_prompt)
 
@@ -246,7 +249,7 @@ def finalize_answer(state: OverallState, config: RunnableConfig):
         model=reasoning_model,
         temperature=0,
         max_retries=2,
-        api_key=os.getenv("GEMINI_API_KEY"),
+        api_key=os.getenv("GOOGLE_API_KEY"),
     )
     result = llm.invoke(formatted_prompt)
 
@@ -265,6 +268,202 @@ def finalize_answer(state: OverallState, config: RunnableConfig):
     }
 
 
+# Market Analysis Nodes for Ad Generation
+def market_analysis_node(state: OverallState, config: RunnableConfig) -> OverallState:
+    """LangGraph node for comprehensive market analysis."""
+    try:
+        # Extract ad generation request from state
+        ad_request = state.get("ad_generation_request")
+        if not ad_request:
+            logger.warning("No ad generation request found in state")
+            return state
+
+        # Initialize service
+        ad_service = AdGenerationService()
+
+        # Perform market analysis
+        import asyncio
+        market_context = asyncio.run(ad_service._analyze_market_context(ad_request))
+
+        return {
+            "market_context": market_context,
+            "analysis_status": "market_analysis_completed"
+        }
+
+    except Exception as e:
+        logger.error(f"Market analysis failed: {str(e)}")
+        return {
+            "analysis_status": "market_analysis_failed",
+            "error_message": str(e)
+        }
+
+
+def competitor_analysis_node(state: OverallState, config: RunnableConfig) -> OverallState:
+    """LangGraph node for competitor intelligence analysis."""
+    try:
+        market_context = state.get("market_context")
+        if not market_context:
+            logger.warning("No market context found for competitor analysis")
+            return state
+
+        # Initialize service
+        ad_service = AdGenerationService()
+
+        # Perform competitor analysis
+        import asyncio
+        competitors = asyncio.run(ad_service._research_competitors(
+            market_context.product_analysis,
+            market_context.brand_analysis
+        ))
+
+        # Update market context with competitors
+        updated_context = market_context
+        updated_context.competitor_analysis = competitors
+
+        return {
+            "market_context": updated_context,
+            "competitor_analysis": competitors,
+            "analysis_status": "competitor_analysis_completed"
+        }
+
+    except Exception as e:
+        logger.error(f"Competitor analysis failed: {str(e)}")
+        return {
+            "analysis_status": "competitor_analysis_failed",
+            "error_message": str(e)
+        }
+
+
+def trend_analysis_node(state: OverallState, config: RunnableConfig) -> OverallState:
+    """LangGraph node for market trend analysis."""
+    try:
+        market_context = state.get("market_context")
+        if not market_context:
+            logger.warning("No market context found for trend analysis")
+            return state
+
+        # Initialize service
+        ad_service = AdGenerationService()
+
+        # Perform trend analysis
+        import asyncio
+        trends = asyncio.run(ad_service._analyze_market_trends(market_context.product_analysis))
+
+        # Update market context with trends
+        updated_context = market_context
+        updated_context.trend_analysis = trends
+
+        return {
+            "market_context": updated_context,
+            "trend_analysis": trends,
+            "analysis_status": "trend_analysis_completed"
+        }
+
+    except Exception as e:
+        logger.error(f"Trend analysis failed: {str(e)}")
+        return {
+            "analysis_status": "trend_analysis_failed",
+            "error_message": str(e)
+        }
+
+
+def positioning_analysis_node(state: OverallState, config: RunnableConfig) -> OverallState:
+    """LangGraph node for competitive positioning analysis."""
+    try:
+        market_context = state.get("market_context")
+        if not market_context:
+            logger.warning("No market context found for positioning analysis")
+            return state
+
+        # Initialize service
+        ad_service = AdGenerationService()
+
+        # Perform positioning analysis
+        import asyncio
+        positioning = asyncio.run(ad_service._analyze_competitive_positioning(
+            market_context.product_analysis,
+            market_context.brand_analysis,
+            market_context.competitor_analysis
+        ))
+
+        # Update market context with positioning
+        updated_context = market_context
+        updated_context.competitive_positioning = positioning
+
+        return {
+            "market_context": updated_context,
+            "competitive_positioning": positioning,
+            "analysis_status": "positioning_analysis_completed"
+        }
+
+    except Exception as e:
+        logger.error(f"Positioning analysis failed: {str(e)}")
+        return {
+            "analysis_status": "positioning_analysis_failed",
+            "error_message": str(e)
+        }
+
+
+def concept_generation_node(state: OverallState, config: RunnableConfig) -> OverallState:
+    """LangGraph node for AI-powered concept generation."""
+    try:
+        market_context = state.get("market_context")
+        if not market_context:
+            logger.warning("No market context found for concept generation")
+            return state
+
+        # Initialize service
+        ad_service = AdGenerationService()
+
+        # Generate concepts
+        import asyncio
+        concepts = asyncio.run(ad_service._generate_concepts(market_context))
+
+        return {
+            "ad_concepts": concepts,
+            "concept_count": len(concepts),
+            "analysis_status": "concept_generation_completed"
+        }
+
+    except Exception as e:
+        logger.error(f"Concept generation failed: {str(e)}")
+        return {
+            "analysis_status": "concept_generation_failed",
+            "error_message": str(e)
+        }
+
+
+def ad_generation_node(state: OverallState, config: RunnableConfig) -> OverallState:
+    """LangGraph node for parallel ad generation."""
+    try:
+        concepts = state.get("ad_concepts", [])
+        market_context = state.get("market_context")
+
+        if not concepts:
+            logger.warning("No concepts found for ad generation")
+            return state
+
+        # Initialize service
+        ad_service = AdGenerationService()
+
+        # Generate ads
+        import asyncio
+        ads = asyncio.run(ad_service._generate_ads_parallel(concepts, market_context))
+
+        return {
+            "generated_ads": ads,
+            "successful_generations": len([ad for ad in ads if ad.status == "completed"]),
+            "analysis_status": "ad_generation_completed"
+        }
+
+    except Exception as e:
+        logger.error(f"Ad generation failed: {str(e)}")
+        return {
+            "analysis_status": "ad_generation_failed",
+            "error_message": str(e)
+        }
+
+
 # Create our Agent Graph
 builder = StateGraph(OverallState, config_schema=Configuration)
 
@@ -273,6 +472,14 @@ builder.add_node("generate_query", generate_query)
 builder.add_node("web_research", web_research)
 builder.add_node("reflection", reflection)
 builder.add_node("finalize_answer", finalize_answer)
+
+# Add market analysis nodes for ad generation
+builder.add_node("market_analysis", market_analysis_node)
+builder.add_node("competitor_analysis", competitor_analysis_node)
+builder.add_node("trend_analysis", trend_analysis_node)
+builder.add_node("positioning_analysis", positioning_analysis_node)
+builder.add_node("concept_generation", concept_generation_node)
+builder.add_node("ad_generation", ad_generation_node)
 
 # Set the entrypoint as `generate_query`
 # This means that this node is the first one called
@@ -290,4 +497,168 @@ builder.add_conditional_edges(
 # Finalize the answer
 builder.add_edge("finalize_answer", END)
 
+# Add market analysis workflow connections
+# Market analysis can be triggered independently or as part of ad generation
+builder.add_edge("market_analysis", "competitor_analysis")
+builder.add_edge("competitor_analysis", "trend_analysis")
+builder.add_edge("trend_analysis", "positioning_analysis")
+builder.add_edge("positioning_analysis", "concept_generation")
+builder.add_edge("concept_generation", "ad_generation")
+builder.add_edge("ad_generation", END)
+
 graph = builder.compile(name="pro-search-agent")
+
+
+# Integrated Research Nodes with Web Scraping and Reflection
+def integrated_market_research_node(state: OverallState, config: RunnableConfig) -> OverallState:
+    """
+    Integrated market research node that uses web search results and reflection.
+    This node combines market analysis with the research assistant's capabilities.
+    """
+    logger.info("Starting integrated market research with web scraping and reflection")
+
+    try:
+        # Get market analysis service
+        from agent.services import MarketAnalysisService
+        market_service = MarketAnalysisService()
+
+        # Use the research results from previous nodes
+        research_topic = state.get("research_topic", "")
+        web_results = state.get("web_search_results", [])
+        running_summary = state.get("running_summary", "")
+
+        # Combine web search results with market analysis
+        combined_research = f"""
+        Research Topic: {research_topic}
+
+        Web Search Results:
+        {web_results}
+
+        Current Analysis Summary:
+        {running_summary}
+
+        Please conduct comprehensive market analysis using this research data.
+        """
+
+        # Perform market analysis using the research data
+        import asyncio
+        market_analysis = asyncio.run(market_service.analyze_market_trends(
+            product_category=research_topic,
+            research_context=combined_research
+        ))
+
+        # Update the state with market analysis results
+        return {
+            **state,
+            "market_analysis": market_analysis,
+            "analysis_status": "market_research_completed"
+        }
+
+    except Exception as e:
+        logger.error(f"Integrated market research failed: {str(e)}")
+        return {
+            **state,
+            "analysis_status": "market_research_failed",
+            "error": str(e)
+        }
+
+
+def integrated_competitor_research_node(state: OverallState, config: RunnableConfig) -> OverallState:
+    """
+    Integrated competitor research node that uses web search results and reflection.
+    This node combines competitive intelligence with the research assistant's capabilities.
+    """
+    logger.info("Starting integrated competitor research with web scraping and reflection")
+
+    try:
+        # Get competitive intelligence service
+        from agent.services import CompetitiveIntelligenceService
+        competitor_service = CompetitiveIntelligenceService()
+
+        # Use the research results from previous nodes
+        research_topic = state.get("research_topic", "")
+        web_results = state.get("web_search_results", [])
+        running_summary = state.get("running_summary", "")
+
+        # Extract brand/product information from the research
+        brand_name = research_topic.split()[0] if research_topic else "Unknown Brand"
+
+        # Combine web search results with competitor analysis
+        combined_research = f"""
+        Research Topic: {research_topic}
+        Brand/Product: {brand_name}
+
+        Web Search Results:
+        {web_results}
+
+        Current Analysis Summary:
+        {running_summary}
+
+        Please identify and analyze competitors using this research data.
+        """
+
+        # Perform competitor analysis using the research data
+        competitors = asyncio.run(competitor_service.identify_competitors(
+            brand_name=brand_name,
+            product_category=research_topic,
+            research_context=combined_research
+        ))
+
+        # Update the state with competitor analysis results
+        return {
+            **state,
+            "competitor_analysis": competitors,
+            "analysis_status": "competitor_research_completed"
+        }
+
+    except Exception as e:
+        logger.error(f"Integrated competitor research failed: {str(e)}")
+        return {
+            **state,
+            "analysis_status": "competitor_research_failed",
+            "error": str(e)
+        }
+
+
+def enhanced_trend_analysis_node(state: OverallState, config: RunnableConfig) -> OverallState:
+    """
+    Enhanced trend analysis that uses web scraping results and reflection.
+    """
+    logger.info("Starting enhanced trend analysis with research data")
+
+    try:
+        from agent.services import MarketAnalysisService
+        market_service = MarketAnalysisService()
+
+        # Use research results from previous nodes
+        research_topic = state.get("research_topic", "")
+        web_results = state.get("web_search_results", [])
+        running_summary = state.get("running_summary", "")
+
+        # Create comprehensive trend research query
+        trend_query = f"""
+        Analyze market trends for: {research_topic}
+
+        Research Data Available:
+        - Web Search Results: {len(web_results)} sources
+        - Current Analysis: {running_summary[:500]}...
+
+        Please provide comprehensive trend analysis using this research foundation.
+        """
+
+        # Perform enhanced trend analysis
+        trend_analysis = asyncio.run(market_service._enhanced_trend_research(trend_query))
+
+        return {
+            **state,
+            "trend_analysis": trend_analysis,
+            "analysis_status": "trend_analysis_completed"
+        }
+
+    except Exception as e:
+        logger.error(f"Enhanced trend analysis failed: {str(e)}")
+        return {
+            **state,
+            "analysis_status": "trend_analysis_failed",
+            "error": str(e)
+        }

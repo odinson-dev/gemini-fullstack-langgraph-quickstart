@@ -1,0 +1,372 @@
+"""
+Ad Generation API Routes.
+
+This module contains the FastAPI routes for Instagram ad generation,
+including the main generation endpoint and status tracking.
+"""
+
+import uuid
+from datetime import datetime
+from typing import List, Optional
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, BackgroundTasks
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, validator
+import logging
+
+from ..models.ad_models import (
+    AdGenerationRequest,
+    AdGenerationResponse,
+    GenerationStatus,
+    ExportFormat,
+    ExportResponse,
+)
+from ..services import AdGenerationService
+
+logger = logging.getLogger(__name__)
+
+# Create router
+router = APIRouter(prefix="/api", tags=["ad-generation"])
+
+# In-memory storage for demo purposes (replace with database in production)
+generation_jobs = {}
+
+
+class AdGenerationForm(BaseModel):
+    """Form data model for ad generation requests."""
+    logo_url: Optional[str] = None
+    website_url: Optional[str] = None
+    ad_count: int = 3
+    brand_guidelines: Optional[str] = None
+    target_audience: Optional[str] = None
+    market_focus: str = "national"
+
+    @validator('ad_count')
+    def validate_ad_count(cls, v):
+        if not 1 <= v <= 10:
+            raise ValueError('ad_count must be between 1 and 10')
+        return v
+
+    @validator('market_focus')
+    def validate_market_focus(cls, v):
+        if v not in ['local', 'national', 'global']:
+            raise ValueError('market_focus must be local, national, or global')
+        return v
+
+
+@router.post("/generate-ads", response_model=AdGenerationResponse)
+async def generate_ads(
+    background_tasks: BackgroundTasks,
+    product_images: List[UploadFile] = File(...),
+    logo_url: Optional[str] = Form(None),
+    website_url: Optional[str] = Form(None),
+    ad_count: int = Form(3),
+    brand_guidelines: Optional[str] = Form(None),
+    target_audience: Optional[str] = Form(None),
+    market_focus: str = Form("national")
+):
+    """
+    Generate Instagram ads from product images and brand information.
+
+    This endpoint accepts product images and brand information to generate
+    Instagram-optimized ads with comprehensive market analysis.
+
+    Args:
+        product_images: List of product image files (JPG, PNG, WebP)
+        logo_url: Optional URL to brand logo
+        website_url: Optional brand website URL for analysis
+        ad_count: Number of ads to generate (1-10)
+        brand_guidelines: Optional brand guidelines text
+        target_audience: Optional target audience description
+        market_focus: Market focus level (local/national/global)
+
+    Returns:
+        AdGenerationResponse: Job ID and initial status
+
+    Raises:
+        HTTPException: If validation fails or processing errors occur
+    """
+    try:
+        logger.info(f"Starting ad generation with {len(product_images)} images")
+
+        # Validate inputs
+        if not product_images:
+            raise HTTPException(status_code=400, detail="At least one product image is required")
+
+        if len(product_images) > 10:
+            raise HTTPException(status_code=400, detail="Maximum 10 product images allowed")
+
+        # Validate file types and sizes
+        for i, file in enumerate(product_images):
+            if not file.content_type or not file.content_type.startswith('image/'):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"File {i+1} is not a valid image file"
+                )
+
+            # Check file size (10MB limit)
+            file_content = await file.read()
+            if len(file_content) > 10 * 1024 * 1024:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"File {i+1} exceeds 10MB size limit"
+                )
+
+            # Reset file pointer for service usage
+            await file.seek(0)
+
+        # Validate form data
+        form_data = AdGenerationForm(
+            logo_url=logo_url,
+            website_url=website_url,
+            ad_count=ad_count,
+            brand_guidelines=brand_guidelines,
+            target_audience=target_audience,
+            market_focus=market_focus
+        )
+
+        # Generate job ID
+        job_id = f"ad_gen_{uuid.uuid4().hex[:16]}"
+
+        # Create initial job status
+        initial_status = GenerationStatus(
+            job_id=job_id,
+            status="pending",
+            progress=0,
+            current_step="Initializing...",
+            generated_ads=[],
+            market_insights=None
+        )
+
+        # Store job status
+        generation_jobs[job_id] = initial_status
+
+        # Prepare request data for processing
+        request_data = AdGenerationRequest(
+            product_images=[await file.read() for file in product_images],
+            logo_url=form_data.logo_url,
+            website_url=form_data.website_url,
+            ad_count=form_data.ad_count,
+            brand_guidelines=form_data.brand_guidelines,
+            target_audience=form_data.target_audience,
+            market_focus=form_data.market_focus
+        )
+
+        # Start background processing
+        background_tasks.add_task(process_ad_generation, job_id, request_data)
+
+        # Return initial response
+        response = AdGenerationResponse(
+            job_id=job_id,
+            status="pending",
+            generated_ads=[],
+            market_insights=None,
+            concepts=[],
+            created_at=datetime.now(),
+            estimated_completion=None
+        )
+
+        logger.info(f"Ad generation job {job_id} initialized successfully")
+        return response
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error in generate_ads endpoint: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+
+@router.get("/ad-generation/{job_id}/status", response_model=GenerationStatus)
+async def get_generation_status(job_id: str):
+    """
+    Get the current status of an ad generation job.
+
+    Args:
+        job_id: The job ID returned from the generation request
+
+    Returns:
+        GenerationStatus: Current job status and progress
+
+    Raises:
+        HTTPException: If job ID is not found
+    """
+    try:
+        if job_id not in generation_jobs:
+            raise HTTPException(status_code=404, detail="Job not found")
+
+        status = generation_jobs[job_id]
+        return status
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting generation status for job {job_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+
+@router.post("/ads/{ad_id}/export", response_model=ExportResponse)
+async def export_single_ad(ad_id: str, export_format: ExportFormat):
+    """
+    Export a single generated ad in the specified format.
+
+    Args:
+        ad_id: ID of the ad to export
+        export_format: Export format specifications
+
+    Returns:
+        ExportResponse: Export details and download URL
+
+    Raises:
+        HTTPException: If ad is not found or export fails
+    """
+    try:
+        logger.info(f"Exporting ad {ad_id} in format {export_format.format_type}")
+
+        # Find the ad in all jobs (simplified - in production, use database)
+        target_ad = None
+        for job_status in generation_jobs.values():
+            for ad in job_status.generated_ads:
+                if ad.id == ad_id:
+                    target_ad = ad
+                    break
+            if target_ad:
+                break
+
+        if not target_ad:
+            raise HTTPException(status_code=404, detail="Ad not found")
+
+        # Validate export format
+        supported_formats = ['instagram_post', 'instagram_story', 'png', 'jpg']
+        if export_format.format_type not in supported_formats:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported format. Supported: {', '.join(supported_formats)}"
+            )
+
+        # Generate export URL (simplified - in production, generate actual file)
+        export_url = f"/exports/{ad_id}_{export_format.format_type}.{'jpg' if export_format.format_type in ['instagram_post', 'instagram_story'] else export_format.format_type}"
+
+        response = ExportResponse(
+            export_url=export_url,
+            format=export_format.format_type,
+            metadata={
+                'ad_id': ad_id,
+                'concept_id': target_ad.concept_id,
+                'quality_score': target_ad.quality_score,
+                'aspect_ratio': target_ad.aspect_ratio
+            } if export_format.include_metadata else None,
+            export_timestamp=datetime.now()
+        )
+
+        logger.info(f"Ad {ad_id} exported successfully")
+        return response
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error exporting ad {ad_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Export failed: {str(e)}")
+
+
+@router.post("/ads/export", response_model=ExportResponse)
+async def export_multiple_ads(ad_ids: List[str], export_format: ExportFormat):
+    """
+    Export multiple ads as a batch.
+
+    Args:
+        ad_ids: List of ad IDs to export
+        export_format: Export format specifications
+
+    Returns:
+        ExportResponse: Batch export details and download URL
+
+    Raises:
+        HTTPException: If ads are not found or export fails
+    """
+    try:
+        logger.info(f"Batch exporting {len(ad_ids)} ads")
+
+        if not ad_ids:
+            raise HTTPException(status_code=400, detail="No ad IDs provided")
+
+        if len(ad_ids) > 50:
+            raise HTTPException(status_code=400, detail="Maximum 50 ads can be exported at once")
+
+        # Validate all ads exist
+        found_ads = []
+        for ad_id in ad_ids:
+            ad_found = False
+            for job_status in generation_jobs.values():
+                for ad in job_status.generated_ads:
+                    if ad.id == ad_id:
+                        found_ads.append(ad)
+                        ad_found = True
+                        break
+                if ad_found:
+                    break
+
+            if not ad_found:
+                raise HTTPException(status_code=404, detail=f"Ad {ad_id} not found")
+
+        # Generate batch export URL
+        batch_id = f"batch_{uuid.uuid4().hex[:8]}"
+        export_url = f"/exports/{batch_id}_{export_format.format_type}.zip"
+
+        response = ExportResponse(
+            export_url=export_url,
+            format=export_format.format_type,
+            metadata={
+                'batch_id': batch_id,
+                'ad_count': len(ad_ids),
+                'ads': [{'id': ad.id, 'quality_score': ad.quality_score} for ad in found_ads]
+            } if export_format.include_metadata else None,
+            export_timestamp=datetime.now()
+        )
+
+        logger.info(f"Batch export of {len(ad_ids)} ads completed successfully")
+        return response
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error in batch export: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Batch export failed: {str(e)}")
+
+
+async def process_ad_generation(job_id: str, request_data: AdGenerationRequest):
+    """
+    Background task to process ad generation.
+
+    Args:
+        job_id: Unique job identifier
+        request_data: Ad generation request data
+    """
+    try:
+        logger.info(f"Starting background processing for job {job_id}")
+
+        # Update status to processing
+        generation_jobs[job_id].status = "processing"
+        generation_jobs[job_id].current_step = "Analyzing product images..."
+        generation_jobs[job_id].progress = 10
+
+        # Initialize service
+        ad_service = AdGenerationService()
+
+        # Process the ad generation
+        response = await ad_service.generate_ads(request_data)
+
+        # Update job status with results
+        generation_jobs[job_id].status = "completed"
+        generation_jobs[job_id].progress = 100
+        generation_jobs[job_id].current_step = "Generation completed"
+        generation_jobs[job_id].generated_ads = response.generated_ads
+        generation_jobs[job_id].market_insights = response.market_insights
+
+        logger.info(f"Background processing completed for job {job_id}")
+
+    except Exception as e:
+        logger.error(f"Background processing failed for job {job_id}: {str(e)}")
+
+        # Update job status with error
+        generation_jobs[job_id].status = "failed"
+        generation_jobs[job_id].error_message = str(e)
+        generation_jobs[job_id].progress = 0

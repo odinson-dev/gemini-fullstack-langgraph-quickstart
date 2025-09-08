@@ -4,7 +4,12 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { ProcessedEvent } from "@/components/ActivityTimeline";
 import { WelcomeScreen } from "@/components/WelcomeScreen";
 import { ChatMessagesView } from "@/components/ChatMessagesView";
+import { AdGallery } from "@/components/AdGallery";
+import { MarketInsightsPanel } from "@/components/MarketInsightsPanel";
 import { Button } from "@/components/ui/button";
+import { useAdGeneration } from "@/hooks/useAdGeneration";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Brain, Image as ImageIcon } from "lucide-react";
 
 export default function App() {
   const [processedEventsTimeline, setProcessedEventsTimeline] = useState<
@@ -16,6 +21,10 @@ export default function App() {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const hasFinalizeEventOccurredRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<'research' | 'ads'>('ads'); // Default to ads mode
+
+  // Ad generation hook
+  const adGeneration = useAdGeneration();
   const thread = useStream<{
     messages: Message[];
     initial_search_query_count: number;
@@ -149,40 +158,100 @@ export default function App() {
     window.location.reload();
   }, [thread]);
 
+  // Ad generation handlers
+  const handleAdGenerationSubmit = useCallback(async (adRequest: any) => {
+    try {
+      await adGeneration.generateAds(adRequest);
+    } catch (err: any) {
+      setError(err.message || 'Failed to start ad generation');
+    }
+  }, [adGeneration]);
+
+  const handleAdGenerationCancel = useCallback(() => {
+    adGeneration.cancelGeneration();
+  }, [adGeneration]);
+
   return (
     <div className="flex h-screen bg-neutral-800 text-neutral-100 font-sans antialiased">
-      <main className="h-full w-full max-w-4xl mx-auto">
-          {thread.messages.length === 0 ? (
-            <WelcomeScreen
-              handleSubmit={handleSubmit}
-              isLoading={thread.isLoading}
-              onCancel={handleCancel}
-            />
-          ) : error ? (
-            <div className="flex flex-col items-center justify-center h-full">
-              <div className="flex flex-col items-center justify-center gap-4">
-                <h1 className="text-2xl text-red-400 font-bold">Error</h1>
-                <p className="text-red-400">{JSON.stringify(error)}</p>
+      <main className="h-full w-full max-w-6xl mx-auto p-4">
+        {/* Mode Switcher */}
+        <div className="mb-6">
+          <Tabs value={mode} onValueChange={(value) => setMode(value as 'research' | 'ads')} className="w-full">
+            <TabsList className="grid w-full grid-cols-2 bg-neutral-700">
+              <TabsTrigger value="ads" className="flex items-center gap-2">
+                <ImageIcon className="h-4 w-4" />
+                Instagram Ad Generation
+              </TabsTrigger>
+              <TabsTrigger value="research" className="flex items-center gap-2">
+                <Brain className="h-4 w-4" />
+                Research Assistant
+              </TabsTrigger>
+            </TabsList>
 
-                <Button
-                  variant="destructive"
-                  onClick={() => window.location.reload()}
-                >
-                  Retry
-                </Button>
+            <TabsContent value="ads" className="mt-6">
+              {/* Ad Generation Interface */}
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                {/* Main Content Area */}
+                <div className="xl:col-span-2 space-y-6">
+                  {/* Ad Gallery */}
+                  <AdGallery
+                    ads={adGeneration.ads}
+                    isLoading={adGeneration.isLoading}
+                    error={adGeneration.error}
+                    progress={adGeneration.progress}
+                    currentStep={adGeneration.currentStep}
+                    onCancel={handleAdGenerationCancel}
+                    onAdGenerationSubmit={handleAdGenerationSubmit}
+                  />
+                </div>
+
+                {/* Sidebar */}
+                <div className="space-y-6">
+                  {/* Market Insights Panel */}
+                  <MarketInsightsPanel
+                    insights={adGeneration.marketInsights}
+                    isLoading={adGeneration.isLoading}
+                  />
+                </div>
               </div>
-            </div>
-          ) : (
-            <ChatMessagesView
-              messages={thread.messages}
-              isLoading={thread.isLoading}
-              scrollAreaRef={scrollAreaRef}
-              onSubmit={handleSubmit}
-              onCancel={handleCancel}
-              liveActivityEvents={processedEventsTimeline}
-              historicalActivities={historicalActivities}
-            />
-          )}
+            </TabsContent>
+
+            <TabsContent value="research" className="mt-6">
+              {/* Research Interface */}
+              {thread.messages.length === 0 ? (
+                <WelcomeScreen
+                  handleSubmit={handleSubmit}
+                  isLoading={thread.isLoading}
+                  onCancel={handleCancel}
+                />
+              ) : error ? (
+                <div className="flex flex-col items-center justify-center h-full">
+                  <div className="flex flex-col items-center justify-center gap-4">
+                    <h1 className="text-2xl text-red-400 font-bold">Error</h1>
+                    <p className="text-red-400">{JSON.stringify(error)}</p>
+
+                    <Button
+                      variant="destructive"
+                      onClick={() => window.location.reload()}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <ChatMessagesView
+                  messages={thread.messages}
+                  isLoading={thread.isLoading}
+                  scrollAreaRef={scrollAreaRef}
+                  onSubmit={handleSubmit}
+                  onCancel={handleCancel}
+                  liveActivityEvents={processedEventsTimeline}
+                  historicalActivities={historicalActivities}
+                />
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
       </main>
     </div>
   );
